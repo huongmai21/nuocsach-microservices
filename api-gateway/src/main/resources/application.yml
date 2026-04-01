@@ -1,0 +1,47 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: "*"
+            allowed-methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+            allowed-headers: "*"
+      routes:
+        - id: auth-route
+          uri: ${AUTH_SERVICE_URL:http://localhost:8085}
+          predicates: [Path=/api/auth/**]
+
+        - id: khachhang-route
+          uri: ${KHACHHANG_SERVICE_URL:http://localhost:8081}
+          predicates: [Path=/api/khach-hang/**]
+
+        - id: canho-route
+          uri: ${KHACHHANG_SERVICE_URL:http://localhost:8081}
+          predicates: [Path=/api/can-ho/**]
+
+        - id: hoadon-route
+          uri: ${HOADON_SERVICE_URL:http://localhost:8083}
+          predicates: [Path=/api/hoa-don/**]
+
+        - id: thongke-route
+          uri: ${THONGKE_SERVICE_URL:http://localhost:8084}
+          predicates: [Path=/api/thong-ke/**]
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO

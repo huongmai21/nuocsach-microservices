@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Căn hộ – Nước Sạch</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebar-container"></div>
+<div class="main">
+  <div class="topbar">
+    <h2>🏢 Quản lý Căn hộ</h2>
+    <span class="bc">Căn hộ khách hàng</span>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-head">
+        <div class="toolbar" style="margin:0;flex:1">
+          <select class="form-control" id="filterKH" style="max-width:210px" onchange="loadCH()">
+            <option value="">-- Tất cả khách hàng --</option>
+          </select>
+          <select class="form-control" id="filterTT" style="max-width:170px" onchange="loadCH()">
+            <option value="">-- Tất cả trạng thái --</option>
+            <option value="DANG_SU_DUNG">Đang sử dụng</option>
+            <option value="NGUNG_SU_DUNG">Ngưng sử dụng</option>
+          </select>
+          <button class="btn btn-primary" onclick="openModal()">＋ Thêm căn hộ</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Mã CH</th><th>Địa chỉ</th><th>Khách hàng</th><th>Loại DV</th><th>Chỉ số</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <tbody id="tbCH"><tr><td colspan="8"><div class="spinner"></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="modalCH">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="mTitle">➕ Thêm căn hộ</h3>
+      <button class="modal-close" onclick="hideModal('modalCH')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="mAlert"></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Mã căn hộ <span class="req">*</span></label>
+          <input class="form-control" id="fMa" placeholder="CH001">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Khách hàng <span class="req">*</span></label>
+          <select class="form-control" id="fKH">
+            <option value="">-- Chọn khách hàng --</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Địa chỉ căn hộ <span class="req">*</span></label>
+        <input class="form-control" id="fDiaChi" placeholder="Số phòng, tòa nhà, địa chỉ">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Loại dịch vụ <span class="req">*</span></label>
+          <select class="form-control" id="fLoai">
+            <option value="HO_GIA_DINH">🏠 Hộ gia đình</option>
+            <option value="DOANH_NGHIEP">🏭 Doanh nghiệp</option>
+            <option value="CO_QUAN">🏛️ Cơ quan</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Chỉ số ban đầu</label>
+          <input class="form-control" id="fChiSo" type="number" min="0" value="0">
+        </div>
+      </div>
+      <div class="form-group" id="fTTWrap" style="display:none">
+        <label class="form-label">Trạng thái</label>
+        <select class="form-control" id="fTT">
+          <option value="DANG_SU_DUNG">Đang sử dụng</option>
+          <option value="NGUNG_SU_DUNG">Ngưng sử dụng</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline" onclick="hideModal('modalCH')">Hủy</button>
+      <button class="btn btn-primary" id="btnSave" onclick="save()">💾 Lưu</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+let allCH = [], allKH = [], editId = null;
+const LOAI = {HO_GIA_DINH:'🏠 Hộ GĐ', DOANH_NGHIEP:'🏭 DN', CO_QUAN:'🏛️ CQ'};
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!requireAuth()) return;
+  await loadSidebar('canho');
+  const res = await API.get('/khach-hang');
+  allKH = res?.data || [];
+  const s1 = document.getElementById('filterKH'), s2 = document.getElementById('fKH');
+  allKH.forEach(kh => {
+    s1.innerHTML += `<option value="${kh.id}">${kh.hoTen}</option>`;
+    s2.innerHTML += `<option value="${kh.id}">${kh.hoTen} – ${kh.cccd}</option>`;
+  });
+  loadCH();
+});
+
+async function loadCH() {
+  const tb = document.getElementById('tbCH');
+  tb.innerHTML = '<tr><td colspan="8"><div class="spinner"></div></td></tr>';
+  const khId = document.getElementById('filterKH').value;
+  const tt   = document.getElementById('filterTT').value;
+  let url = '/can-ho?';
+  if (khId) url += `khachHangId=${khId}&`;
+  if (tt)   url += `trangThai=${tt}`;
+  allCH = (await API.get(url))?.data || [];
+  if (!allCH.length) {
+    tb.innerHTML = '<tr><td colspan="8"><div class="empty"><div class="icon">🏢</div><p>Không có căn hộ nào</p></div></td></tr>';
+    return;
+  }
+  const canEdit = ['ADMIN','QUAN_LY'].includes(API.user()?.role);
+  tb.innerHTML = allCH.map((ch,i) => {
+    const kh = allKH.find(k => k.id === ch.khachHangId);
+    return `<tr>
+      <td style="color:#6c757d;font-size:12px">${i+1}</td>
+      <td><strong style="font-family:monospace">${ch.maCanHo}</strong></td>
+      <td style="font-size:13px">${ch.diaChi||'--'}</td>
+      <td>${kh?kh.hoTen:'#'+ch.khachHangId}</td>
+      <td><span class="badge badge-info">${LOAI[ch.loaiDichVu]||ch.loaiDichVu}</span></td>
+      <td style="font-weight:700">${API.fmt.num(ch.chiSoHienTai||0)} m³</td>
+      <td><span class="badge ${ch.trangThai==='DANG_SU_DUNG'?'badge-success':'badge-danger'}">${ch.trangThai==='DANG_SU_DUNG'?'✓ Đang dùng':'✗ Ngưng'}</span></td>
+      <td>${canEdit?`<button class="btn btn-outline btn-sm" onclick="openEdit(${ch.id})">✏️</button>`:'<span style="color:#adb5bd;font-size:12px">Chỉ xem</span>'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function openModal() {
+  editId = null;
+  document.getElementById('mTitle').textContent = '➕ Thêm căn hộ mới';
+  document.getElementById('fTTWrap').style.display = 'none';
+  document.getElementById('mAlert').innerHTML = '';
+  document.getElementById('fMa').value = '';
+  document.getElementById('fDiaChi').value = '';
+  document.getElementById('fChiSo').value = '0';
+  document.getElementById('fKH').value = '';
+  document.getElementById('fLoai').value = 'HO_GIA_DINH';
+  showModal('modalCH');
+}
+
+function openEdit(id) {
+  const ch = allCH.find(c => c.id === id);
+  if (!ch) return;
+  editId = id;
+  document.getElementById('mTitle').textContent = '✏️ Cập nhật căn hộ';
+  document.getElementById('fTTWrap').style.display = 'block';
+  document.getElementById('mAlert').innerHTML = '';
+  document.getElementById('fMa').value      = ch.maCanHo || '';
+  document.getElementById('fDiaChi').value  = ch.diaChi  || '';
+  document.getElementById('fChiSo').value   = ch.chiSoHienTai || 0;
+  document.getElementById('fKH').value      = ch.khachHangId || '';
+  document.getElementById('fLoai').value    = ch.loaiDichVu || 'HO_GIA_DINH';
+  document.getElementById('fTT').value      = ch.trangThai || 'DANG_SU_DUNG';
+  showModal('modalCH');
+}
+
+async function save() {
+  const maCanHo     = document.getElementById('fMa').value.trim();
+  const diaChi      = document.getElementById('fDiaChi').value.trim();
+  const khachHangId = parseInt(document.getElementById('fKH').value);
+  const loaiDichVu  = document.getElementById('fLoai').value;
+  const chiSoHienTai= parseInt(document.getElementById('fChiSo').value) || 0;
+  const trangThai   = document.getElementById('fTT').value;
+  const mAlert = document.getElementById('mAlert');
+  if (!maCanHo||!diaChi||!khachHangId) {
+    mAlert.innerHTML = '<div class="alert alert-danger">⚠️ Vui lòng điền đầy đủ thông tin bắt buộc</div>';
+    return;
+  }
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true; btn.textContent = 'Đang lưu...';
+  const body = {maCanHo, diaChi, khachHangId, loaiDichVu, chiSoHienTai, trangThai};
+  const res = editId ? await API.put(`/can-ho/${editId}`, body) : await API.post('/can-ho', body);
+  btn.disabled = false; btn.textContent = '💾 Lưu';
+  if (res?.ok || res?.data?.success !== false) {
+    hideModal('modalCH');
+    toast(editId ? 'Cập nhật căn hộ thành công!' : 'Thêm căn hộ thành công!');
+    loadCH();
+  } else {
+    mAlert.innerHTML = `<div class="alert alert-danger">⚠️ ${res?.data?.message||'Lỗi xảy ra'}</div>`;
+  }
+}
+</script>
+</body>
+</html>

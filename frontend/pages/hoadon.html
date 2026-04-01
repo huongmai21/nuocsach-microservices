@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hóa đơn – Nước Sạch</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebar-container"></div>
+<div class="main">
+  <div class="topbar">
+    <h2>📋 Nhập số nước & Lập hóa đơn</h2>
+    <span class="bc">Module 2 – Tính tiền bậc thang</span>
+  </div>
+  <div class="content">
+    <div style="display:grid;grid-template-columns:400px 1fr;gap:22px;align-items:start">
+
+      <!-- FORM LẬP HĐ -->
+      <div class="card">
+        <div class="card-head"><h3>📝 Lập hóa đơn mới</h3></div>
+        <div class="card-body">
+          <div id="fAlert"></div>
+          <div class="form-group">
+            <label class="form-label">Căn hộ <span class="req">*</span></label>
+            <select class="form-control" id="fCanHo" onchange="onSelectCH()">
+              <option value="">-- Chọn căn hộ --</option>
+            </select>
+          </div>
+          <div id="infoBox" style="display:none;background:#f8f9fa;border-radius:8px;padding:13px;margin-bottom:14px;font-size:13px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div><span style="color:#6c757d">Khách hàng:</span><br><strong id="iKH">--</strong></div>
+              <div><span style="color:#6c757d">Loại DV:</span><br><strong id="iLoai">--</strong></div>
+              <div><span style="color:#6c757d">Chỉ số cũ:</span><br><strong id="iCu" style="color:#075E7A">--</strong></div>
+              <div><span style="color:#6c757d">Kỳ nhập:</span><br><strong id="iKy">--</strong></div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Tháng <span class="req">*</span></label>
+              <select class="form-control" id="fThang"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Năm <span class="req">*</span></label>
+              <input class="form-control" id="fNam" type="number">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Chỉ số cũ <span class="req">*</span></label>
+              <input class="form-control" id="fCu" type="number" min="0" oninput="preview()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Chỉ số mới <span class="req">*</span></label>
+              <input class="form-control" id="fMoi" type="number" min="1" oninput="preview()">
+            </div>
+          </div>
+
+          <div id="previewBox" style="display:none">
+            <div class="tien-preview">
+              <div style="font-size:11.5px;font-weight:700;color:#075E7A;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">📊 Xem trước tính tiền</div>
+              <div class="tien-row"><span>Tiêu thụ:</span><span id="pvTT" style="font-weight:700">-- m³</span></div>
+              <div class="tien-row"><span>Tiền gốc:</span><span id="pvGoc">--</span></div>
+              <div class="tien-row"><span>VAT (10%):</span><span id="pvVat">--</span></div>
+              <div class="tien-row total"><span>💰 Tổng tiền:</span><span id="pvTong">--</span></div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;margin-top:16px">
+            <button class="btn btn-outline" onclick="resetForm()" style="flex:1">🔄 Làm mới</button>
+            <button class="btn btn-success" id="btnTao" onclick="taoHD()" style="flex:2">✅ Tạo hóa đơn</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DANH SÁCH HĐ -->
+      <div class="card">
+        <div class="card-head">
+          <h3>📋 Danh sách hóa đơn</h3>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select class="form-control" id="filterTh" style="width:90px" onchange="loadHD()"></select>
+            <select class="form-control" id="filterNam" style="width:82px" onchange="loadHD()"></select>
+            <button class="btn btn-outline btn-sm" onclick="loadHD()">🔍</button>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Tháng</th><th>Căn hộ</th><th>Chỉ số</th><th>Tiêu thụ</th><th>Tổng tiền</th><th>TT</th></tr></thead>
+            <tbody id="tbHD"><tr><td colspan="6"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+        <div style="padding:12px 18px;border-top:1px solid #dee2e6;display:flex;gap:20px;font-size:13px;background:#f8f9fa;flex-wrap:wrap">
+          <span>Số HĐ: <strong id="sumCnt">--</strong></span>
+          <span>Tiêu thụ: <strong id="sumM3">--</strong></span>
+          <span>Doanh thu: <strong id="sumDT" style="color:#075E7A">--</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+let allCH=[], allKH=[];
+const LOAI={HO_GIA_DINH:'Hộ GĐ',DOANH_NGHIEP:'Doanh nghiệp',CO_QUAN:'Cơ quan'};
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!requireAuth()) return;
+  await loadSidebar('hoadon');
+  const now = new Date(), m = now.getMonth()+1, y = now.getFullYear();
+  const sTh = document.getElementById('fThang'), sFTh = document.getElementById('filterTh');
+  for (let i=1;i<=12;i++) {
+    sTh.innerHTML  += `<option value="${i}" ${i===m?'selected':''}>${i<10?'0'+i:i}</option>`;
+    sFTh.innerHTML += `<option value="${i}" ${i===m?'selected':''}>${i<10?'0'+i:i}</option>`;
+  }
+  document.getElementById('fNam').value = y;
+  const sNam = document.getElementById('filterNam');
+  for (let yr=2023;yr<=2028;yr++) sNam.innerHTML += `<option value="${yr}" ${yr===y?'selected':''}>${yr}</option>`;
+  const [khRes, chRes] = await Promise.all([API.get('/khach-hang'), API.get('/can-ho?trangThai=DANG_SU_DUNG')]);
+  allKH = khRes?.data||[]; allCH = chRes?.data||[];
+  const sel = document.getElementById('fCanHo');
+  allCH.forEach(ch => {
+    const kh = allKH.find(k => k.id === ch.khachHangId);
+    sel.innerHTML += `<option value="${ch.id}" data-loai="${ch.loaiDichVu}" data-kh="${ch.khachHangId}">${ch.maCanHo} – ${kh?kh.hoTen:'KH #'+ch.khachHangId}</option>`;
+  });
+  loadHD();
+});
+
+async function onSelectCH() {
+  const sel = document.getElementById('fCanHo'), chId = sel.value;
+  document.getElementById('previewBox').style.display = 'none';
+  document.getElementById('fCu').value = '';
+  document.getElementById('fMoi').value = '';
+  if (!chId) { document.getElementById('infoBox').style.display = 'none'; return; }
+  const ch = allCH.find(c => c.id == chId);
+  const kh = allKH.find(k => k.id === ch?.khachHangId);
+  const now = new Date();
+  document.getElementById('iKH').textContent   = kh?.hoTen||'--';
+  document.getElementById('iLoai').textContent = LOAI[ch?.loaiDichVu]||ch?.loaiDichVu||'--';
+  document.getElementById('iKy').textContent   = `${now.getMonth()+1}/${now.getFullYear()}`;
+  const res = await API.get(`/hoa-don/can-ho/${chId}/gan-nhat`);
+  const chiSoCu = res?.data?.data?.chiSoMoi ?? res?.data?.chiSoMoi ?? ch?.chiSoHienTai ?? 0;
+  document.getElementById('fCu').value = chiSoCu;
+  document.getElementById('iCu').textContent = `${API.fmt.num(chiSoCu)} m³`;
+  document.getElementById('infoBox').style.display = 'block';
+  document.getElementById('fMoi').focus();
+}
+
+function tinhTienGoc(m3, loai) {
+  if (loai==='DOANH_NGHIEP') return m3*9955;
+  if (loai==='CO_QUAN')      return m3*7600;
+  let t=0, b1=Math.min(m3,10); t+=b1*5973; if(m3<=10) return t;
+  let b2=Math.min(m3-10,10);   t+=b2*7052; if(m3<=20) return t;
+  let b3=Math.min(m3-20,10);   t+=b3*8699; if(m3<=30) return t;
+  t+=(m3-30)*15929; return t;
+}
+
+function preview() {
+  const cu=parseInt(document.getElementById('fCu').value)||0;
+  const moi=parseInt(document.getElementById('fMoi').value)||0;
+  const tt = moi - cu;
+  if (tt<=0||!document.getElementById('fCanHo').value) { document.getElementById('previewBox').style.display='none'; return; }
+  const sel=document.getElementById('fCanHo');
+  const loai=sel.options[sel.selectedIndex]?.dataset.loai||'HO_GIA_DINH';
+  const goc=tinhTienGoc(tt,loai), vat=Math.round(goc*0.1), tong=goc+vat;
+  document.getElementById('pvTT').textContent   = `${tt} m³`;
+  document.getElementById('pvGoc').textContent  = API.fmt.money(goc);
+  document.getElementById('pvVat').textContent  = API.fmt.money(vat);
+  document.getElementById('pvTong').textContent = API.fmt.money(tong);
+  document.getElementById('previewBox').style.display = 'block';
+}
+
+async function taoHD() {
+  const canHoId   = parseInt(document.getElementById('fCanHo').value);
+  const thang     = parseInt(document.getElementById('fThang').value);
+  const nam       = parseInt(document.getElementById('fNam').value);
+  const chiSoCu   = parseInt(document.getElementById('fCu').value);
+  const chiSoMoi  = parseInt(document.getElementById('fMoi').value);
+  const fAlert    = document.getElementById('fAlert');
+  fAlert.innerHTML = '';
+  if (!canHoId) { fAlert.innerHTML='<div class="alert alert-danger">⚠️ Vui lòng chọn căn hộ</div>'; return; }
+  if (chiSoMoi<=chiSoCu) { fAlert.innerHTML='<div class="alert alert-danger">⚠️ Chỉ số mới phải lớn hơn chỉ số cũ</div>'; return; }
+  const sel=document.getElementById('fCanHo');
+  const loaiDichVu=sel.options[sel.selectedIndex]?.dataset.loai||'HO_GIA_DINH';
+  const ch=allCH.find(c=>c.id==canHoId);
+  const btn=document.getElementById('btnTao');
+  btn.disabled=true; btn.textContent='Đang lập hóa đơn...';
+  const res=await API.post('/hoa-don',{canHoId,khachHangId:ch?.khachHangId,thang,nam,chiSoCu,chiSoMoi,loaiDichVu});
+  btn.disabled=false; btn.textContent='✅ Tạo hóa đơn';
+  if (res?.ok||res?.data?.success) {
+    const hd=res.data?.data||res.data;
+    toast(`Lập hóa đơn thành công! Tổng: ${API.fmt.money(hd?.tongTien||0)}`);
+    resetForm(); loadHD();
+  } else {
+    fAlert.innerHTML=`<div class="alert alert-danger">⚠️ ${res?.data?.message||'Lỗi xảy ra'}</div>`;
+  }
+}
+
+function resetForm() {
+  document.getElementById('fCanHo').value='';
+  document.getElementById('fCu').value='';
+  document.getElementById('fMoi').value='';
+  document.getElementById('infoBox').style.display='none';
+  document.getElementById('previewBox').style.display='none';
+  document.getElementById('fAlert').innerHTML='';
+}
+
+async function loadHD() {
+  const tb=document.getElementById('tbHD');
+  tb.innerHTML='<tr><td colspan="6"><div class="spinner"></div></td></tr>';
+  const m=document.getElementById('filterTh').value, y=document.getElementById('filterNam').value;
+  const list=(await API.get(`/hoa-don/theo-ky?tuThang=${m}&tuNam=${y}&denThang=${m}&denNam=${y}`))?.data||[];
+  if (!list.length) {
+    tb.innerHTML='<tr><td colspan="6"><div class="empty"><div class="icon">📋</div><p>Không có hóa đơn</p></div></td></tr>';
+    document.getElementById('sumCnt').textContent='0';
+    document.getElementById('sumM3').textContent='0 m³';
+    document.getElementById('sumDT').textContent=API.fmt.money(0);
+    return;
+  }
+  let tongM3=0, tongDT=0;
+  tb.innerHTML=list.map(h=>{
+    tongM3+=h.tieuThu||0; tongDT+=h.tongTien||0;
+    const ch=allCH.find(c=>c.id===h.canHoId);
+    return `<tr>
+      <td>${h.thang}/${h.nam}</td>
+      <td><strong>${ch?.maCanHo||'#'+h.canHoId}</strong></td>
+      <td style="font-size:12px;color:#6c757d">${API.fmt.num(h.chiSoCu)} → ${API.fmt.num(h.chiSoMoi)}</td>
+      <td><span style="font-weight:700;color:#075E7A">${h.tieuThu} m³</span></td>
+      <td style="font-weight:700">${API.fmt.money(h.tongTien)}</td>
+      <td><span class="badge ${h.trangThai==='DA_THANH_TOAN'?'badge-success':'badge-warning'}">${h.trangThai==='DA_THANH_TOAN'?'Đã TT':'Chưa TT'}</span></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('sumCnt').textContent=list.length;
+  document.getElementById('sumM3').textContent=`${API.fmt.num(tongM3)} m³`;
+  document.getElementById('sumDT').textContent=API.fmt.money(tongDT);
+}
+</script>
+</body>
+</html>

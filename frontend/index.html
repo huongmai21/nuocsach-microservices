@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng nhập – Quản lý Nước Sạch</title>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;
+      background:linear-gradient(135deg,#075E7A 0%,#0A7EA4 50%,#17B0D4 100%);
+      display:flex;align-items:center;justify-content:center;padding:20px}
+    .wrap{width:100%;max-width:420px}
+    .brand{text-align:center;color:#fff;margin-bottom:28px}
+    .brand .logo{font-size:52px;margin-bottom:6px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.2))}
+    .brand h1{font-size:20px;font-weight:800}
+    .brand p{font-size:12.5px;opacity:.8;margin-top:3px}
+    .card{background:#fff;border-radius:16px;padding:32px 36px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+    .card h2{font-size:19px;font-weight:800;color:#075E7A;margin-bottom:4px}
+    .card .sub{font-size:13px;color:#6c757d;margin-bottom:24px}
+    .inp-wrap{position:relative;margin-bottom:16px}
+    .inp-ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:17px;color:#adb5bd;pointer-events:none}
+    .inp-wrap input{width:100%;padding:11px 13px 11px 42px;border:1.5px solid #ced4da;
+      border-radius:8px;font-size:13.5px;outline:none;transition:border-color .2s,box-shadow .2s}
+    .inp-wrap input:focus{border-color:#0A7EA4;box-shadow:0 0 0 3px rgba(10,126,164,.14)}
+    .toggle-pw{position:absolute;right:13px;top:50%;transform:translateY(-50%);
+      cursor:pointer;font-size:17px;color:#adb5bd;user-select:none}
+    .toggle-pw:hover{color:#495057}
+    .err{color:#721c24;background:#f8d7da;border:1px solid #f5c6cb;padding:11px 15px;
+      border-radius:8px;font-size:13px;margin-bottom:14px;display:none;align-items:center;gap:8px}
+    .err.show{display:flex}
+    .btn-login{width:100%;padding:12px;font-size:14.5px;font-weight:700;border:none;
+      border-radius:8px;background:linear-gradient(135deg,#075E7A,#0A7EA4);color:#fff;
+      cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px}
+    .btn-login:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 20px rgba(10,126,164,.4)}
+    .btn-login:disabled{opacity:.7;cursor:not-allowed}
+    .demo{margin-top:22px;padding-top:18px;border-top:1px solid #e9ecef}
+    .demo p{font-size:11.5px;color:#6c757d;margin-bottom:7px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+    .demo-item{background:#f8f9fa;border-radius:8px;padding:8px 12px;margin-bottom:6px;
+      display:flex;align-items:center;gap:10px;cursor:pointer;transition:background .15s;font-size:13px}
+    .demo-item:hover{background:#e8f6fb}
+    .role-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;margin-left:auto}
+    .rA{background:#f0ebfa;color:#6f42c1}.rQ{background:#e8f4fd;color:#075E7A}.rN{background:#e8f8ef;color:#155724}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">💧</div>
+    <h1>Quản lý Dịch vụ Nước Sạch</h1>
+    <p>Hệ thống Microservices – PTIT B22DCCN424</p>
+  </div>
+  <div class="card">
+    <h2>Đăng nhập</h2>
+    <p class="sub">Nhập tài khoản để truy cập hệ thống</p>
+    <div class="err" id="errBox"><span>❌</span><span id="errMsg">Lỗi</span></div>
+    <div class="inp-wrap">
+      <span class="inp-ico">👤</span>
+      <input type="text" id="username" placeholder="Tên đăng nhập" autocomplete="username" autofocus>
+    </div>
+    <div class="inp-wrap">
+      <span class="inp-ico">🔒</span>
+      <input type="password" id="password" placeholder="Mật khẩu" autocomplete="current-password">
+      <span class="toggle-pw" id="togglePw">👁</span>
+    </div>
+    <button class="btn-login" id="btnLogin">Đăng nhập</button>
+    <div class="demo">
+      <p>Tài khoản demo (nhấn để điền):</p>
+      <div class="demo-item" onclick="fill('admin','admin123')">
+        <span>🛡️</span><span><b>admin</b> / admin123</span>
+        <span class="role-badge rA">Admin</span>
+      </div>
+      <div class="demo-item" onclick="fill('quanly','quanly123')">
+        <span>📊</span><span><b>quanly</b> / quanly123</span>
+        <span class="role-badge rQ">Quản lý</span>
+      </div>
+      <div class="demo-item" onclick="fill('nhanvien','nhanvien123')">
+        <span>💼</span><span><b>nhanvien</b> / nhanvien123</span>
+        <span class="role-badge rN">Nhân viên</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  if (localStorage.getItem('token')) location.href = '/pages/dashboard.html';
+  document.getElementById('togglePw').onclick = function() {
+    const pw = document.getElementById('password');
+    pw.type = pw.type === 'password' ? 'text' : 'password';
+    this.textContent = pw.type === 'password' ? '👁' : '🙈';
+  };
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  function fill(u, p) {
+    document.getElementById('username').value = u;
+    document.getElementById('password').value = p;
+  }
+  function showErr(m) {
+    document.getElementById('errMsg').textContent = m;
+    document.getElementById('errBox').classList.add('show');
+  }
+  async function doLogin() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    document.getElementById('errBox').classList.remove('show');
+    if (!username || !password) { showErr('Vui lòng nhập đầy đủ thông tin.'); return; }
+    const btn = document.getElementById('btnLogin');
+    btn.disabled = true;
+    btn.innerHTML = '<span style="width:16px;height:16px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite;display:inline-block"></span> Đang đăng nhập...';
+    try {
+      const res  = await fetch('/api/auth/login', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (data.success) {
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify({
+          username: data.username, fullName: data.fullName,
+          role: data.role, userId: data.userId
+        }));
+        location.href = '/pages/dashboard.html';
+      } else {
+        showErr(data.message || 'Đăng nhập thất bại.');
+      }
+    } catch (e) {
+      showErr('Không kết nối được server. Hãy chắc chắn Docker đang chạy.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Đăng nhập';
+    }
+  }
+  document.getElementById('btnLogin').onclick = doLogin;
+</script>
+</body>
+</html>

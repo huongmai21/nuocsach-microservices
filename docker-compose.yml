@@ -1,0 +1,152 @@
+version: '3.8'
+
+# ==========================================================
+# QUẢN LÝ DỊCH VỤ NƯỚC SẠCH – MICROSERVICES
+# Chạy: docker-compose up --build
+# UI : http://localhost:3000
+# API: http://localhost:8080/api/...
+# ==========================================================
+
+services:
+
+  # ─────────── DATABASES ───────────
+  mysql-auth:
+    image: mysql:8.0
+    container_name: mysql-auth
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: db_auth
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app123
+    ports: ["3310:3306"]
+    volumes: [auth_data:/var/lib/mysql]
+    networks: [nuocsach-net]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "app", "-papp123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql-khachhang:
+    image: mysql:8.0
+    container_name: mysql-khachhang
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: db_khachhang
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app123
+    ports: ["3307:3306"]
+    volumes: [khachhang_data:/var/lib/mysql]
+    networks: [nuocsach-net]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "app", "-papp123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mysql-hoadon:
+    image: mysql:8.0
+    container_name: mysql-hoadon
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: db_hoadon
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app123
+    ports: ["3308:3306"]
+    volumes: [hoadon_data:/var/lib/mysql]
+    networks: [nuocsach-net]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "app", "-papp123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─────────── MICROSERVICES ───────────
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    ports: ["8085:8085"]
+    environment:
+      SERVER_PORT: 8085
+      DB_URL: jdbc:mysql://mysql-auth:3306/db_auth?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+      DB_USERNAME: app
+      DB_PASSWORD: app123
+      JWT_SECRET: NuocSach_JWT_Secret_Key_2026_PTIT_B22DCCN424
+      JWT_EXPIRATION: 86400000
+    depends_on:
+      mysql-auth: {condition: service_healthy}
+    networks: [nuocsach-net]
+    restart: on-failure
+
+  khachhang-service:
+    build: ./khachhang-service
+    container_name: khachhang-service
+    ports: ["8081:8081"]
+    environment:
+      SERVER_PORT: 8081
+      DB_URL: jdbc:mysql://mysql-khachhang:3306/db_khachhang?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+      DB_USERNAME: app
+      DB_PASSWORD: app123
+    depends_on:
+      mysql-khachhang: {condition: service_healthy}
+    networks: [nuocsach-net]
+    restart: on-failure
+
+  hoadon-service:
+    build: ./hoadon-service
+    container_name: hoadon-service
+    ports: ["8083:8083"]
+    environment:
+      SERVER_PORT: 8083
+      DB_URL: jdbc:mysql://mysql-hoadon:3306/db_hoadon?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+      DB_USERNAME: app
+      DB_PASSWORD: app123
+      CANHO_SERVICE_URL: http://khachhang-service:8081
+    depends_on:
+      mysql-hoadon: {condition: service_healthy}
+      khachhang-service: {condition: service_started}
+    networks: [nuocsach-net]
+    restart: on-failure
+
+  thongke-service:
+    build: ./thongke-service
+    container_name: thongke-service
+    ports: ["8084:8084"]
+    environment:
+      SERVER_PORT: 8084
+      HOADON_SERVICE_URL: http://hoadon-service:8083
+      KHACHHANG_SERVICE_URL: http://khachhang-service:8081
+    depends_on: [hoadon-service, khachhang-service]
+    networks: [nuocsach-net]
+    restart: on-failure
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports: ["8080:8080"]
+    environment:
+      SERVER_PORT: 8080
+      AUTH_SERVICE_URL: http://auth-service:8085
+      KHACHHANG_SERVICE_URL: http://khachhang-service:8081
+      HOADON_SERVICE_URL: http://hoadon-service:8083
+      THONGKE_SERVICE_URL: http://thongke-service:8084
+    depends_on: [auth-service, khachhang-service, hoadon-service, thongke-service]
+    networks: [nuocsach-net]
+    restart: on-failure
+
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    ports: ["3000:80"]
+    depends_on: [api-gateway]
+    networks: [nuocsach-net]
+    restart: on-failure
+
+networks:
+  nuocsach-net:
+    driver: bridge
+
+volumes:
+  auth_data:
+  khachhang_data:
+  hoadon_data:

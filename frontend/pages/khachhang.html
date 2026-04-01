@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Khách hàng – Nước Sạch</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebar-container"></div>
+<div class="main">
+  <div class="topbar">
+    <h2>👥 Quản lý Khách hàng</h2>
+    <span class="bc">Module 1 – Thêm / Sửa / Xóa</span>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-head">
+        <div class="toolbar" style="margin:0;flex:1">
+          <div class="search-box">
+            <span class="ico">🔍</span>
+            <input class="form-control" id="searchInput" placeholder="Tìm theo tên..." oninput="debounce()">
+          </div>
+          <button class="btn btn-primary" onclick="openModal()">＋ Thêm khách hàng</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Họ tên</th><th>CCCD</th><th>SĐT</th><th>Email</th><th>Địa chỉ</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <tbody id="tbKH"><tr><td colspan="8"><div class="spinner"></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Thêm/Sửa -->
+<div class="overlay" id="modalKH">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">➕ Thêm khách hàng</h3>
+      <button class="modal-close" onclick="hideModal('modalKH')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="mAlert"></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Họ và tên <span class="req">*</span></label>
+          <input class="form-control" id="fHoTen" placeholder="Nguyễn Văn A">
+        </div>
+        <div class="form-group">
+          <label class="form-label">CCCD <span class="req">*</span></label>
+          <input class="form-control" id="fCccd" placeholder="012345678901" maxlength="12">
+          <div class="form-hint">Đúng 12 chữ số</div>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Số điện thoại</label>
+          <input class="form-control" id="fSdt" placeholder="0912345678">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" id="fEmail" type="email" placeholder="email@example.com">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Địa chỉ</label>
+        <input class="form-control" id="fDiaChi" placeholder="Số nhà, đường, quận/huyện, tỉnh/thành">
+      </div>
+      <div class="form-group" id="fStatusWrap" style="display:none">
+        <label class="form-label">Trạng thái</label>
+        <select class="form-control" id="fTrangThai">
+          <option value="HOAT_DONG">Hoạt động</option>
+          <option value="NGUNG_HOP_DONG">Ngưng hợp đồng</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline" onclick="hideModal('modalKH')">Hủy</button>
+      <button class="btn btn-primary" id="btnSave" onclick="save()">💾 Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Xóa -->
+<div class="overlay" id="modalXoa">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-head" style="border-color:#f5c6cb">
+      <h3 style="color:#dc3545">🗑️ Xác nhận xóa</h3>
+      <button class="modal-close" onclick="hideModal('modalXoa')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Bạn có chắc muốn xóa khách hàng <strong id="delName"></strong>?</p>
+      <p style="color:#dc3545;font-size:12.5px;margin-top:8px">⚠️ Không thể hoàn tác.</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline" onclick="hideModal('modalXoa')">Hủy</button>
+      <button class="btn btn-danger" id="btnDel" onclick="confirmDel()">🗑️ Xóa</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+let allKH = [], editId = null, delId = null, timer;
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!requireAuth()) return;
+  await loadSidebar('khachhang');
+  loadKH();
+});
+
+async function loadKH(search = '') {
+  const tb = document.getElementById('tbKH');
+  tb.innerHTML = '<tr><td colspan="8"><div class="spinner"></div></td></tr>';
+  const url = search ? `/khach-hang?search=${encodeURIComponent(search)}` : '/khach-hang';
+  const res = await API.get(url);
+  allKH = res?.data || [];
+  renderTable(allKH);
+}
+
+function renderTable(list) {
+  const tb = document.getElementById('tbKH');
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="8"><div class="empty"><div class="icon">👥</div><p>Không tìm thấy khách hàng</p></div></td></tr>';
+    return;
+  }
+  const canEdit = ['ADMIN','QUAN_LY'].includes(API.user()?.role);
+  tb.innerHTML = list.map((kh,i) => `<tr>
+    <td style="color:#6c757d;font-size:12px">${i+1}</td>
+    <td><strong>${kh.hoTen}</strong></td>
+    <td style="font-family:monospace;letter-spacing:1px;font-size:13px">${kh.cccd}</td>
+    <td>${kh.sdt||'--'}</td>
+    <td style="font-size:13px">${kh.email||'--'}</td>
+    <td style="font-size:13px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${kh.diaChi||''}">${kh.diaChi||'--'}</td>
+    <td><span class="badge ${kh.trangThai==='HOAT_DONG'?'badge-success':'badge-danger'}">${kh.trangThai==='HOAT_DONG'?'✓ Hoạt động':'✗ Ngưng'}</span></td>
+    <td>${canEdit?`
+      <button class="btn btn-outline btn-sm" onclick="openEdit(${kh.id})" style="margin-right:4px">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="openDel(${kh.id},'${kh.hoTen}')">🗑️</button>
+    `:'<span style="color:#adb5bd;font-size:12px">Chỉ xem</span>'}</td>
+  </tr>`).join('');
+}
+
+function debounce() {
+  clearTimeout(timer);
+  timer = setTimeout(() => loadKH(document.getElementById('searchInput').value.trim()), 400);
+}
+
+function openModal() {
+  editId = null;
+  document.getElementById('modalTitle').textContent = '➕ Thêm khách hàng mới';
+  document.getElementById('fStatusWrap').style.display = 'none';
+  document.getElementById('mAlert').innerHTML = '';
+  ['fHoTen','fCccd','fSdt','fEmail','fDiaChi'].forEach(f => document.getElementById(f).value = '');
+  showModal('modalKH');
+}
+
+function openEdit(id) {
+  const kh = allKH.find(k => k.id === id);
+  if (!kh) return;
+  editId = id;
+  document.getElementById('modalTitle').textContent = '✏️ Cập nhật khách hàng';
+  document.getElementById('fStatusWrap').style.display = 'block';
+  document.getElementById('mAlert').innerHTML = '';
+  document.getElementById('fHoTen').value  = kh.hoTen  || '';
+  document.getElementById('fCccd').value   = kh.cccd   || '';
+  document.getElementById('fSdt').value    = kh.sdt    || '';
+  document.getElementById('fEmail').value  = kh.email  || '';
+  document.getElementById('fDiaChi').value = kh.diaChi || '';
+  document.getElementById('fTrangThai').value = kh.trangThai || 'HOAT_DONG';
+  showModal('modalKH');
+}
+
+function openDel(id, ten) { delId = id; document.getElementById('delName').textContent = ten; showModal('modalXoa'); }
+
+async function save() {
+  const body = {
+    hoTen:    document.getElementById('fHoTen').value.trim(),
+    cccd:     document.getElementById('fCccd').value.trim(),
+    sdt:      document.getElementById('fSdt').value.trim(),
+    email:    document.getElementById('fEmail').value.trim(),
+    diaChi:   document.getElementById('fDiaChi').value.trim(),
+    trangThai: document.getElementById('fTrangThai').value || 'HOAT_DONG'
+  };
+  const mAlert = document.getElementById('mAlert');
+  if (!body.hoTen) { mAlert.innerHTML = '<div class="alert alert-danger">⚠️ Họ tên không được trống</div>'; return; }
+  if (!/^\d{12}$/.test(body.cccd)) { mAlert.innerHTML = '<div class="alert alert-danger">⚠️ CCCD phải đúng 12 chữ số</div>'; return; }
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true; btn.textContent = 'Đang lưu...';
+  const res = editId ? await API.put(`/khach-hang/${editId}`, body) : await API.post('/khach-hang', body);
+  btn.disabled = false; btn.textContent = '💾 Lưu';
+  if (res?.ok || res?.data?.success) {
+    hideModal('modalKH');
+    toast(editId ? 'Cập nhật thành công!' : 'Thêm khách hàng thành công!');
+    loadKH();
+  } else {
+    mAlert.innerHTML = `<div class="alert alert-danger">⚠️ ${res?.data?.message || 'Lỗi xảy ra'}</div>`;
+  }
+}
+
+async function confirmDel() {
+  const btn = document.getElementById('btnDel');
+  btn.disabled = true; btn.textContent = 'Đang xóa...';
+  const res = await API.del(`/khach-hang/${delId}`);
+  btn.disabled = false; btn.textContent = '🗑️ Xóa';
+  hideModal('modalXoa');
+  if (res?.ok || res?.data?.success) { toast('Đã xóa khách hàng'); loadKH(); }
+  else toast(res?.data?.message || 'Xóa thất bại', 'danger');
+}
+</script>
+</body>
+</html>

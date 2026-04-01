@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tổng quan – Nước Sạch</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebar-container"></div>
+<div class="main">
+  <div class="topbar">
+    <h2>🏠 Tổng quan hệ thống</h2>
+    <span class="bc">Dashboard</span>
+  </div>
+  <div class="content">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-icon blue">👥</div>
+        <div><div class="stat-val" id="sKH">--</div><div class="stat-lbl">Khách hàng</div></div></div>
+      <div class="stat-card"><div class="stat-icon green">🏢</div>
+        <div><div class="stat-val" id="sCH">--</div><div class="stat-lbl">Căn hộ đang dùng</div></div></div>
+      <div class="stat-card"><div class="stat-icon orange">📋</div>
+        <div><div class="stat-val" id="sHD">--</div><div class="stat-lbl">Hóa đơn tháng này</div></div></div>
+      <div class="stat-card"><div class="stat-icon purple">💰</div>
+        <div><div class="stat-val" id="sDT">--</div><div class="stat-lbl">Doanh thu tháng này</div></div></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
+      <div class="card">
+        <div class="card-head">
+          <h3>📋 Hóa đơn gần đây</h3>
+          <a href="/pages/hoadon.html" class="btn btn-outline btn-sm">Xem tất cả</a>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Tháng</th><th>Căn hộ</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead>
+            <tbody id="tbHD"><tr><td colspan="4"><div class="spinner"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>⚡ Thao tác nhanh</h3></div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+          <a href="/pages/khachhang.html" class="btn btn-primary" data-role="ADMIN,QUAN_LY" style="justify-content:flex-start">
+            👥 Thêm khách hàng mới
+          </a>
+          <a href="/pages/canho.html" class="btn btn-outline" data-role="ADMIN,QUAN_LY" style="justify-content:flex-start">
+            🏢 Thêm căn hộ mới
+          </a>
+          <a href="/pages/hoadon.html" class="btn btn-success" style="justify-content:flex-start">
+            📋 Nhập số nước & Lập hóa đơn
+          </a>
+          <a href="/pages/thongke.html" class="btn btn-outline" data-role="ADMIN,QUAN_LY" style="justify-content:flex-start">
+            📊 Xem thống kê doanh thu
+          </a>
+          <div style="background:#f8f9fa;border-radius:8px;padding:14px;margin-top:4px">
+            <p style="font-size:11.5px;color:#6c757d;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Trạng thái Services</p>
+            <div id="svcStatus"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!requireAuth()) return;
+  await loadSidebar('dashboard');
+  const now = new Date(), m = now.getMonth()+1, y = now.getFullYear();
+  const [kh, ch, tk] = await Promise.all([
+    API.get('/khach-hang'),
+    API.get('/can-ho?trangThai=DANG_SU_DUNG'),
+    API.get(`/thong-ke/doanh-thu?tuThang=${m}&tuNam=${y}&denThang=${m}&denNam=${y}`)
+  ]);
+  document.getElementById('sKH').textContent = kh?.data?.length ?? '--';
+  document.getElementById('sCH').textContent = ch?.data?.length ?? '--';
+  document.getElementById('sHD').textContent = tk?.data?.tongHoaDon ?? '--';
+  document.getElementById('sDT').textContent = API.fmt.money(tk?.data?.tongDoanhThu ?? 0);
+
+  // Recent invoices
+  const list = (await API.get(`/hoa-don/theo-ky?tuThang=${m}&tuNam=${y}&denThang=${m}&denNam=${y}`))?.data || [];
+  const tb = document.getElementById('tbHD');
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="4"><div class="empty"><div class="icon">📋</div><p>Chưa có hóa đơn</p></div></td></tr>';
+  } else {
+    tb.innerHTML = list.slice(0,6).map(h => `<tr>
+      <td>${h.thang}/${h.nam}</td>
+      <td>Căn hộ #${h.canHoId}</td>
+      <td style="font-weight:700;color:#075E7A">${API.fmt.money(h.tongTien)}</td>
+      <td><span class="badge ${h.trangThai==='DA_THANH_TOAN'?'badge-success':'badge-warning'}">${h.trangThai==='DA_THANH_TOAN'?'Đã TT':'Chưa TT'}</span></td>
+    </tr>`).join('');
+  }
+
+  // Service health
+  const svcs = [
+    {n:'Auth Service',      u:'/auth/health'},
+    {n:'KhachHang Service', u:'/khach-hang'},
+    {n:'CanHo Service',     u:'/can-ho'},
+    {n:'HoaDon Service',    u:'/hoa-don/theo-ky?tuThang=1&tuNam=2026&denThang=1&denNam=2026'},
+    {n:'ThongKe Service',   u:'/thong-ke/doanh-thu?tuThang=1&tuNam=2026&denThang=1&denNam=2026'},
+  ];
+  const el = document.getElementById('svcStatus'); el.innerHTML = '';
+  for (const s of svcs) {
+    let up = false;
+    try { const r = await API.get(s.u); up = r?.ok || (r?.status < 500); } catch {}
+    el.innerHTML += `<div style="display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0">
+      <span style="width:8px;height:8px;border-radius:50%;background:${up?'#28a745':'#dc3545'};flex-shrink:0"></span>
+      <span>${s.n}</span>
+      <span style="margin-left:auto;font-weight:700;color:${up?'#155724':'#721c24'}">${up?'UP':'DOWN'}</span>
+    </div>`;
+  }
+});
+</script>
+</body>
+</html>
